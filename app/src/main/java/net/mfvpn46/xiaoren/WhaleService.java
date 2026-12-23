@@ -30,7 +30,7 @@ import java.util.Random;
 
 public class WhaleService extends Service {
     private static final String BASE =
-            "https://cdn.jsdelivr.net/gh/grank473/xiaoren-fonts@main/whale-mp4/";
+            "https://cdn.jsdelivr.net/gh/grank473/xiaoren-fonts@main/whale-webp/";
     private static final String[] IDLE = {"a046"};
     private static final String[] CLICKS = {"a068", "a067", "a065", "a069", "a066"};
     private static final String[] MOVES = {"a080", "a015", "a013"};
@@ -51,7 +51,8 @@ public class WhaleService extends Service {
 
     private WindowManager wm;
     private FrameLayout petView;
-    private VideoView video;
+    private android.widget.ImageView video;
+    private android.graphics.drawable.AnimatedImageDrawable currentAnim;
     private TextView bubble;
     private WindowManager.LayoutParams lp;
     private LinearLayout menuView;
@@ -94,9 +95,9 @@ public class WhaleService extends Service {
     private void showPet() {
         petView = new FrameLayout(this);
         // video is 640x360, character occupies center; crop by oversizing
-        video = new VideoView(this);
-        FrameLayout.LayoutParams vp = new FrameLayout.LayoutParams(dp(240), dp(135));
-        vp.leftMargin = -dp(45); vp.topMargin = -dp(8);
+        video = new android.widget.ImageView(this);
+        video.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+        FrameLayout.LayoutParams vp = new FrameLayout.LayoutParams(dp(150), dp(120));
         petView.addView(video, vp);
         bubble = new TextView(this);
         bubble.setTextColor(Color.rgb(17, 34, 51));
@@ -128,15 +129,30 @@ public class WhaleService extends Service {
     }
 
     private void play(String code) {
-        try {
-            video.setVideoURI(Uri.parse(BASE + code + ".mp4"));
-            video.setOnPreparedListener(mp -> {
-                mp.setLooping(true);
-                mp.setVolume(0f, 0f);
-                video.start();
-            });
-            video.setOnErrorListener((mp, what, extra) -> true);
-        } catch (Exception ignored) {}
+        new Thread(() -> {
+            try {
+                java.io.File cache = new java.io.File(getCacheDir(), code + ".webp");
+                if (!cache.exists() || cache.length() == 0) {
+                    java.net.URL url = new java.net.URL(BASE + code + ".webp");
+                    try (java.io.InputStream in = url.openStream();
+                         java.io.FileOutputStream out = new java.io.FileOutputStream(cache)) {
+                        byte[] buf = new byte[16384]; int n;
+                        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                    }
+                }
+                android.graphics.drawable.Drawable d = android.graphics.ImageDecoder.decodeDrawable(
+                        android.graphics.ImageDecoder.createSource(cache));
+                handler.post(() -> {
+                    if (currentAnim != null) currentAnim.stop();
+                    video.setImageDrawable(d);
+                    if (d instanceof android.graphics.drawable.AnimatedImageDrawable) {
+                        currentAnim = (android.graphics.drawable.AnimatedImageDrawable) d;
+                        currentAnim.setRepeatCount(android.graphics.drawable.AnimatedImageDrawable.REPEAT_INFINITE);
+                        currentAnim.start();
+                    }
+                });
+            } catch (Exception ignored) {}
+        }).start();
     }
 
     private void say(String t) {
