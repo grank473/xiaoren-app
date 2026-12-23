@@ -43,6 +43,7 @@ public class MainActivity extends Activity {
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
         web.setWebViewClient(new WebViewClient());
+        web.addJavascriptInterface(new ControlBridge(this, web), "AndroidControl");
         web.setWebChromeClient(new WebChromeClient() {
             @Override public void onPermissionRequest(PermissionRequest req) {
                 runOnUiThread(() -> req.grant(req.getResources()));
